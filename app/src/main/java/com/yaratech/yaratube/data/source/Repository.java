@@ -1,16 +1,21 @@
 package com.yaratech.yaratube.data.source;
 
 import android.content.Context;
+import android.support.annotation.Nullable;
 import android.util.Log;
 
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.yaratech.yaratube.data.model.Category;
 import com.yaratech.yaratube.data.model.Comment;
 import com.yaratech.yaratube.data.model.CommentResponse;
+import com.yaratech.yaratube.data.model.GoogleLoginResponse;
 import com.yaratech.yaratube.data.model.Home;
 import com.yaratech.yaratube.data.model.MobileLoginStepOneResponse;
 import com.yaratech.yaratube.data.model.MobileLoginStepTwoResponse;
 import com.yaratech.yaratube.data.model.Product;
 import com.yaratech.yaratube.data.model.ProductDetail;
+import com.yaratech.yaratube.data.model.ProfileGetResponse;
+import com.yaratech.yaratube.data.model.ProfilePostResponse;
 import com.yaratech.yaratube.data.source.local.AppDatabase;
 import com.yaratech.yaratube.data.source.local.entity.User;
 import com.yaratech.yaratube.data.source.local.utility.DataGenerator;
@@ -18,8 +23,12 @@ import com.yaratech.yaratube.data.source.local.utility.LocalDataSource;
 import com.yaratech.yaratube.data.source.remote.Services;
 import com.yaratech.yaratube.data.source.remote.Client;
 
+import java.io.File;
 import java.util.List;
 
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -194,7 +203,7 @@ public class Repository {
                             ApiResultCallback<CommentResponse> commentResponseInterface) {
 
         Client.getRetrofitInstance().create(Services.class).sendComment(productId,
-                "Token "+token,
+                "Token " + token,
                 "",
                 (int) score,
                 comment).enqueue(new Callback<CommentResponse>() {
@@ -203,7 +212,7 @@ public class Repository {
                 if (response.isSuccessful()) {
                     commentResponseInterface.onSuccess(response.body());
                 } else {
-                    commentResponseInterface.onFail(response.code()+" error");
+                    commentResponseInterface.onFail(response.code() + " error");
                 }
             }
 
@@ -214,13 +223,125 @@ public class Repository {
         });
     }
 
+    public void googleLogin(String tokenId, String deviceId, String deviceOs, String deviceModel,
+                            ApiResultCallback<GoogleLoginResponse> googleLoginResponseInterface) {
+        Client.getRetrofitInstance().create(Services.class)
+                .sendTokenId(
+                        tokenId,
+                        deviceId,
+                        deviceOs,
+                        deviceModel).enqueue(new Callback<GoogleLoginResponse>() {
+
+            @Override
+            public void onResponse(Call<GoogleLoginResponse> call, Response<GoogleLoginResponse> response) {
+                if (response.isSuccessful()) {
+                    googleLoginResponseInterface.onSuccess(response.body());
+                } else {
+                    googleLoginResponseInterface.onFail(response.code() + " error");
+                }
+            }
+
+            @Override
+            public void onFailure(Call<GoogleLoginResponse> call, Throwable t) {
+                googleLoginResponseInterface.onFail("عملیات با خطا مواجه شد!");
+            }
+        });
+
+    }
+
+
+    public void sendProfile(String name,
+                            String gender,
+                            String birthdate,
+                            String deviceId,
+                            String deviceModel,
+                            String deviceOs,
+                            String userToken,
+                            ApiResultCallback<ProfilePostResponse> profilePostResponseInterface) {
+        Client.getRetrofitInstance().create(Services.class)
+                .sendProfile(name,
+                        gender,
+                        birthdate,
+                        deviceId,
+                        deviceModel,
+                        deviceOs,
+                        "Token " + userToken).enqueue(new Callback<ProfilePostResponse>() {
+            @Override
+            public void onResponse(Call<ProfilePostResponse> call, Response<ProfilePostResponse> response) {
+                if (response.isSuccessful()) {
+                    profilePostResponseInterface.onSuccess(response.body());
+                } else {
+                    profilePostResponseInterface.onFail(response.message());
+                }
+            }
+
+            @Override
+            public void onFailure(Call<ProfilePostResponse> call, Throwable t) {
+
+            }
+        });
+    }
+
+
+    public void sendProfileImage(File imageFile,
+                                 String userToken,
+                                 ApiResultCallback<ProfilePostResponse> profilePostResponseInterface) {
+        MultipartBody.Part body;
+        RequestBody reqFile;
+        if (imageFile != null) {
+            reqFile = RequestBody.create(MediaType.parse("image/*"), imageFile);
+            body = MultipartBody.Part.createFormData("avatar", imageFile.getName(), reqFile);
+        } else {
+            reqFile = RequestBody.create(MediaType.parse("image/*"), "");
+            body = MultipartBody.Part.createFormData("avatar", "", reqFile);
+        }
+
+        Client.getRetrofitInstance().create(Services.class)
+                .sendProfileImage(body,
+                        "Token " + userToken).enqueue(new Callback<ProfilePostResponse>() {
+            @Override
+            public void onResponse(Call<ProfilePostResponse> call, Response<ProfilePostResponse> response) {
+                if (response.isSuccessful())
+                    profilePostResponseInterface.onSuccess(response.body());
+                else
+                    profilePostResponseInterface.onFail(response.message());
+            }
+
+            @Override
+            public void onFailure(Call<ProfilePostResponse> call, Throwable t) {
+
+                profilePostResponseInterface.onFail(t.getMessage());
+            }
+        });
+    }
+
+
+    public void getProfile(String userToken,
+                           ApiResultCallback<ProfileGetResponse> profileGetResponseInterface) {
+        Client.getRetrofitInstance().create(Services.class)
+                .getProfile("Token " + userToken).enqueue(new Callback<ProfileGetResponse>() {
+            @Override
+            public void onResponse(Call<ProfileGetResponse> call, Response<ProfileGetResponse> response) {
+                if (response.isSuccessful()) {
+                    profileGetResponseInterface.onSuccess(response.body());
+                } else {
+                    profileGetResponseInterface.onFail(response.message());
+                }
+            }
+
+            @Override
+            public void onFailure(Call<ProfileGetResponse> call, Throwable t) {
+                profileGetResponseInterface.onFail(t.getMessage());
+            }
+        });
+    }
     //----------------------------------------------------------------------------------------------
 
-    public AppDatabase getDatabaseWithContext(Context context){
+    public AppDatabase getDatabaseWithContext(Context context) {
         return AppDatabase.getAppDatabase(context);
     }
 
-    public void setDatabase(AppDatabase appDatabase){
+    public void setDatabase(AppDatabase appDatabase) {
         DataGenerator.with(appDatabase);
         LocalDataSource.with(appDatabase);
     }
@@ -229,20 +350,10 @@ public class Repository {
         return LocalDataSource.getUserIsLogedIn();
     }
 
-    public void sendUserDataToDatabase(MobileLoginStepTwoResponse step2,
-                                       String phoneNumber,
+    public void sendUserDataToDatabase(User user,
                                        InsertIntoDatabaseCallback insertIntoDatabaseCallback) {
-
-        User user = User.userInstance();
-        user.setId(1);
-        user.setFinoToken(step2.getFinoToken());
-        user.setNickname(step2.getNickname());
-        user.setToken(step2.getToken());
-        user.setMessage(step2.getMessage());
-        user.setPhoneNember(phoneNumber);
-        DataGenerator.insertUserData(user);
-
-        insertIntoDatabaseCallback.onUserDataInserted(step2.getMessage());
+        DataGenerator.putUserData(user);
+        insertIntoDatabaseCallback.onUserDataInserted();
     }
 
     public String getUserToken() {
@@ -252,4 +363,61 @@ public class Repository {
     public void setUserIsLogedIn(boolean isLogedIn) {
         LocalDataSource.setUserIsLogedIn(isLogedIn);
     }
+
+    public void deleteUserToken(User user) {
+        user.setToken(null);
+        DataGenerator.putUserData(user);
+    }
+
+    public User getUserFromDB() {
+        return DataGenerator.userInstance();
+    }
 }
+
+
+/*
+
+
+
+
+    String googleAccountImageUri;
+            Glide.with(getContext())
+                    .asBitmap()
+                    .load(account.getPhotoUrl())
+                    .into(new SimpleTarget<Bitmap>(1024, 1024) {
+@Override
+public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
+        try {
+        saveImage(resource);
+        } catch (IOException e) {
+        e.printStackTrace();
+        }
+        }
+        });
+
+private void saveImage(Bitmap bitmap) throws IOException {
+        String timeStamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date());
+        String imageFileName = "IMG_" + timeStamp + "_";
+        File storageDir = getActivity().getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        File image = File.createTempFile(imageFileName, ".jpg", storageDir);
+
+        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 20, byteArrayOutputStream);
+        FileOutputStream fileOutputStream = null;
+
+        try {
+        image.createNewFile();
+        fileOutputStream = new FileOutputStream(image);
+        fileOutputStream.write(byteArrayOutputStream.toByteArray());
+        fileOutputStream.close();
+        } catch (IOException e) {
+        e.printStackTrace();
+        }
+
+        // because file name is always same
+        RequestOptions requestOptions = new RequestOptions()
+        .diskCacheStrategy(DiskCacheStrategy.NONE)
+        .skipMemoryCache(true);
+        googleAccountImageUri = image.getAbsolutePath();
+        }
+*/

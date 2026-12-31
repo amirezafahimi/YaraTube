@@ -1,8 +1,13 @@
 package com.yaratech.yaratube;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.support.annotation.NonNull;
 import android.support.annotation.RequiresApi;
+import android.support.v4.app.ActivityCompat;
+import android.support.v4.app.DialogFragment;
 import android.support.v4.view.ViewCompat;
 import android.util.Log;
 import android.view.View;
@@ -24,22 +29,23 @@ import com.yaratech.yaratube.data.source.local.utility.DataGenerator;
 import com.yaratech.yaratube.ui.login.LoginDialogContainer;
 import com.yaratech.yaratube.ui.mainpage.MainPageFragment;
 import com.yaratech.yaratube.ui.OnProductActionListener;
+import com.yaratech.yaratube.ui.mainpage.more.MoreFragment;
 import com.yaratech.yaratube.ui.productdetails.ProductDetailsFragment;
 import com.yaratech.yaratube.ui.mainpage.categories.CategoriesFragment;
 import com.yaratech.yaratube.ui.productlist.ProductListFragment;
-import com.yaratech.yaratube.util.AppConstants;
+import com.yaratech.yaratube.ui.profile.ProfileFragment;
+import com.yaratech.yaratube.util.Util;
 
 public class MainActivity extends AppCompatActivity
         implements MainContract.View,
         NavigationView.OnNavigationItemSelectedListener,
         CategoriesFragment.OnCategoryFragmentActionListener,
+        MoreFragment.OnMoreFragmentInteractionListener,
         OnProductActionListener {
 
 
     /*public static SharedPreferences sharedPreferences;*/
     MainPresenter mainPresenter;
-    LoginDialogContainer loginDialogContainer;
-
 
     @RequiresApi(api = Build.VERSION_CODES.JELLY_BEAN_MR1)
     @Override
@@ -51,20 +57,6 @@ public class MainActivity extends AppCompatActivity
         Toolbar toolbar = (Toolbar) findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
 
-        DrawerLayout drawer = (DrawerLayout) findViewById(R.id.drawer_layout);
-        ActionBarDrawerToggle toggle = new ActionBarDrawerToggle(
-                this, drawer, toolbar, R.string.navigation_drawer_open, R.string.navigation_drawer_close);
-        drawer.addDrawerListener(toggle);
-        toggle.syncState();
-
-        NavigationView navigationView = findViewById(R.id.nav_view);
-        navigationView.setNavigationItemSelectedListener(this);
-
-        AppConstants.setFragment(R.id.fragment_container,
-                getSupportFragmentManager(),
-                MainPageFragment.newInstance(),
-                "mainPageFragment",
-                false);
 
         /*sharedPreferences = getSharedPreferences("USER_LOGIN", MODE_PRIVATE);*/
 
@@ -72,6 +64,13 @@ public class MainActivity extends AppCompatActivity
         mainPresenter.setDatabaseWithContext(this);
 
         Hawk.init(this).build();
+
+
+        Util.setFragment(R.id.fragment_container,
+                getSupportFragmentManager(),
+                MainPageFragment.newInstance(),
+                "mainPageFragment",
+                false);
 
     }
 
@@ -85,37 +84,12 @@ public class MainActivity extends AppCompatActivity
         }
     }
 
-    @SuppressWarnings("StatementWithEmptyBody")
-    @Override
-    public boolean onNavigationItemSelected(MenuItem item) {
-        // Handle navigation view item clicks here.
-        int id = item.getItemId();
-
-        if (id == R.id.profile) {
-            if (mainPresenter.checkIfUserIsLogedIn()) {
-                //Go to profile.
-            } else {
-                loginDialogContainer = LoginDialogContainer.newInstance();
-                loginDialogContainer.setCancelable(false);
-                loginDialogContainer.show(getSupportFragmentManager(), "login dialog");
-            }
-        } else if (id == R.id.aboutUs) {
-
-        } else if (id == R.id.callUs) {
-            DataGenerator.with(AppDatabase.getAppDatabase(this)).deleteUser(1);
-            mainPresenter.setUserIsLogedIn(false);
-        }
-
-        DrawerLayout drawer = findViewById(R.id.drawer_layout);
-        drawer.closeDrawer(GravityCompat.START);
-        return true;
-    }
-
     ProductListFragment productListFragment;
+
     @Override
     public void goFromCategoryToProductList(Category category) {
         productListFragment = ProductListFragment.newInstance(category.getId());
-        AppConstants.setFragment(R.id.fragment_container,
+        Util.setFragment(R.id.fragment_container,
                 getSupportFragmentManager(),
                 productListFragment,
                 "productListFragment",
@@ -143,11 +117,26 @@ public class MainActivity extends AppCompatActivity
                     .addToBackStack("productDetailsFragment")
                     .commit();
         }
-        /*AppConstants.setFragment(R.id.fragment_container,
+        /*Util.setFragment(R.id.fragment_container,
                 getSupportFragmentManager(),
                 ProductDetailsFragment.newInstance(product),
                 "productDetailsFragment",
                 true);*/
     }
 
+    @Override
+    public boolean onNavigationItemSelected(@NonNull MenuItem item) {
+        return false;
+    }
+
+    @Override
+    public void goToProfile() {
+        getSupportFragmentManager()
+                .beginTransaction()
+                .setReorderingAllowed(true)
+                .hide(getSupportFragmentManager().findFragmentById(R.id.fragment_container))
+                .add(R.id.fragment_container, ProfileFragment.newInstance(),"profile_fragment")
+                .addToBackStack("profile_fragment")
+                .commit();
+    }
 }

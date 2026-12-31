@@ -20,11 +20,24 @@ public class DataGenerator {
         return instance;
     }
 
+    private static User user;
+
+    public static User userInstance() {
+        if (user == null) {
+            if (dataBase.DBDao().loadAllUsers().length == 0) {
+                user = new User();
+            } else {
+                user = dataBase.DBDao().loadAllUsers()[0];
+            }
+        }
+        return user;
+    }
+
     public static void deleteUser(int id) {
         dataBase.DBDao().userDelete(id);
     }
 
-    public static void insertUserData(User user) {
+    public static void putUserData(User user) {
         dataBase.DBDao().insertUsers(user);
     }
 }
